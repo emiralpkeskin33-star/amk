@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emir Alp Baba – Sesli Tetikleyici</title>
+<style>
+  body{font-family:system-ui,Arial,sans-serif;max-width:680px;margin:10vh auto;padding:24px;line-height:1.5;color:#18212f;background:#f5f7fb}
+  main{background:white;border-radius:18px;padding:28px;box-shadow:0 8px 30px #17203318}
+  h1{margin-top:0} button{border:0;border-radius:10px;padding:12px 18px;font-size:16px;cursor:pointer;margin:6px 6px 6px 0}
+  #start{background:#1769e0;color:white} #stop{background:#e8edf5;color:#18212f}
+  #status{font-weight:600;margin-top:18px} #heard{color:#586579;min-height:1.5em}
+  .hint{font-size:14px;color:#586579}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎙️ Emir Alp Baba</h1>
+  <p>Dinlemeyi başlat. <b>“67 severim 67 mango”</b> dediğinde sesli olarak <b>“Emir Alp Baba!”</b> diyecek.</p>
+  <button id="start">Dinlemeyi başlat</button>
+  <button id="stop" disabled>Duraklat</button>
+  <div id="status">Durum: Başlatılmadı</div>
+  <p id="heard">Duyulan: —</p>
+  <p class="hint">Bu sayfa açık kalmalı ve mikrofon izni verilmelidir. En iyi sonuç Google Chrome'da, Türkçe konuşma tanıma açıkken alınır.</p>
+</main>
+<script>
+(() => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const status = document.getElementById('status');
+  const heard = document.getElementById('heard');
+  const start = document.getElementById('start');
+  const stop = document.getElementById('stop');
+  if (!SR) {
+    status.textContent = 'Durum: Bu tarayıcı konuşma tanımayı desteklemiyor. Google Chrome deneyin.';
+    start.disabled = true;
+    return;
+  }
+  const recognition = new SR();
+  recognition.lang = 'tr-TR';
+  recognition.continuous = true;
+  recognition.interimResults = false;
+  let active = false;
+  let lastSpoken = 0;
+
+  function normalize(s) {
+    return s.toLocaleLowerCase('tr-TR')
+      .replace(/[.,!?;:]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  const triggers = [
+    '67 severim 67 mango',
+    'altmış yedi severim altmış yedi mango',
+    'altmış yedi severim 67 mango',
+    '67 severim altmış yedi mango'
+  ];
+
+  recognition.onstart = () => { status.textContent = 'Durum: Dinliyorum…'; };
+  recognition.onresult = (event) => {
+    const transcript = normalize(event.results[event.results.length - 1][0].transcript);
+    heard.textContent = 'Duyulan: ' + transcript;
+    const matched = triggers.some(t => transcript.includes(normalize(t)));
+    if (matched && Date.now() - lastSpoken > 2500) {
+      lastSpoken = Date.now();
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance('Emir Alp Baba');
+      utterance.lang = 'tr-TR';
+      window.speechSynthesis.speak(utterance);
+      status.textContent = 'Durum: Tetiklendi — Emir Alp Baba!';
+    }
+  };
+  recognition.onerror = (event) => {
+    status.textContent = 'Durum: Mikrofon/konuşma hatası (' + event.error + '). İzinleri kontrol edin.';
+  };
+  recognition.onend = () => {
+    if (active) {
+      try { recognition.start(); } catch (_) {}
+    } else {
+      status.textContent = 'Durum: Duraklatıldı';
+    }
+  };
+  start.onclick = () => {
+    active = true;
+    start.disabled = true;
+    stop.disabled = false;
+    try { recognition.start(); } catch (_) {}
+  };
+  stop.onclick = () => {
+    active = false;
+    recognition.stop();
+    start.disabled = false;
+    stop.disabled = true;
+  };
+})();
+</script>
+</body>
+</html>
